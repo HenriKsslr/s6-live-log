@@ -18,13 +18,14 @@ const berlin = d => {
   let off = p.timeZoneName.replace('GMT', '') || '+00:00'; if (off.length === 3) off += ':00';
   return { date: `${p.year}-${p.month}-${p.day}`, hm: `${p.hour}${p.minute}`, iso: `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00${off}`, h: +p.hour };
 };
-const kompakt = (e, causes) => ({
+const kompakt = (e, causes, andere = {}) => ({
   id: e.journeyId, l: e.transport?.line?.name, n: e.transport?.journeyNumber, ty: e.transport?.type,
   p: e.timeSchedule, t: e.time, tt: e.timeType, s: e.status ?? undefined,
   ab: /CANCEL/i.test(JSON.stringify([e.timeType, e.status, e.cancelled, e.canceled, e.isCancelled])) ? 1 : undefined,
   z: e.transport?.direction?.stopPlaces?.[0]?.evaNumber, o: e.journeyInfo?.origin?.evaNumber,
   v: (e.transport?.via || []).map(x => x.evaNumber),
   g: (e.messages || []).map(i => causes[i]).filter(Boolean),
+  m: (e.messages || []).map(i => andere[i]).filter(Boolean),
   gl: e.platform ?? e.platformSchedule ?? undefined,
 });
 async function tafel(eva, typ, start) {
@@ -34,7 +35,11 @@ async function tafel(eva, typ, start) {
       if (r.ok) {
         const j = await r.json();
         const causes = Object.fromEntries((j.messages?.risCauseCodes || []).map(m => [m.messageID, m.code]));
-        return (j[typ] || []).map(e => kompakt(e, causes));
+        // alle übrigen Meldungen (Attribute, Hinweise, Qualität wie "Ein Wagen fehlt"): Gruppe:Code bzw. Text
+        const andere = {};
+        for (const [grp, lst] of Object.entries(j.messages || {})) if (grp !== 'risCauseCodes' && Array.isArray(lst))
+          for (const m of lst) andere[m.messageID] = `${grp}:${m.code ?? (m.descriptions?.[0]?.text || '').slice(0, 120)}`;
+        return (j[typ] || []).map(e => kompakt(e, causes, andere));
       }
     } catch {}
     await new Promise(r => setTimeout(r, 3000));
