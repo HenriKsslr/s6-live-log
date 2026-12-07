@@ -1,7 +1,7 @@
 name: Tafeln mitschreiben
 on:
   schedule:
-    - cron: '*/30 * * * *'   # alle 30 min ein Lauf, der 29 min lang alle 5 min einen Schnappschuss macht
+    - cron: '7,37 * * * *'   # alle 30 min ein Lauf (nicht zur vollen/halben Stunde, da ist GitHub überlastet), der 28 min lang alle 5 min einen Schnappschuss macht
   workflow_dispatch:
 concurrency:
   group: mitschreiben
